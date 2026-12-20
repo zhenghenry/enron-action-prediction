@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reward audit · Enron</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f1;color:#173435;font:14px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif}header{background:#123335;padding:14px 4vw;color:white;font-size:17px;font-weight:600}
+main{margin:auto;max-width:1250px;padding:18px 3vw 60px}h1{font:30px Georgia;margin:12px 0}small,.muted{font-size:12px;color:#526868}p{margin:6px 0 12px;white-space:pre-wrap;overflow-wrap:anywhere}article,section{background:white;padding:18px;border-radius:12px;border:1px solid #dae2dd;min-width:0;margin-bottom:14px}section{margin-top:18px}h2{font-size:17px;margin:0 0 9px;overflow-wrap:anywhere}h3{color:#276e5b;font-size:11px;text-transform:uppercase;letter-spacing:1px;margin:16px 0 4px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}strong{display:block;font-size:23px;font-weight:550}nav{display:flex;align-items:center;gap:7px;margin:12px 0;flex-wrap:wrap}button,select{font:inherit;background:white;color:inherit;border:1px solid #cbd7d2;border-radius:6px;padding:7px 10px;cursor:pointer;max-width:100%}button:hover{border-color:teal}#case{flex:1;min-width:120px}a{color:#126354}summary{cursor:pointer}details{border-top:1px solid #dae2dd;padding-top:10px;margin-top:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.mark{background:#f8e6dc;color:#893c2b;padding:8px;border-radius:6px}.ok{background:#e3f1eb;color:#145f51;padding:8px;border-radius:6px}#grades{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}#grades div{background:#eff3f0;border-radius:7px;padding:8px 10px}
+@media(max-width:760px){.grid{display:block}.stats{grid-template-columns:1fr 1fr}#case{flex-basis:100%}}
+</style>
+<header>Enron &nbsp; / &nbsp; Reward audit</header>
+<main><h1>Did the prediction earn its reward?</h1>
+<p class="muted">Independent AI review with scores hidden · 50 mixed groups and 10 all-zero groups · updates 1–6</p>
+<section><div class="stats" id="stats"></div>
+<details><summary>How to interpret these numbers</summary>
+<p>These are raw sample counts. We sampled up to two rewarded draws per mixed group and filled the remaining slots with rejected draws. 20 further predictions came from all-zero groups. Masked draws and previously featured groups were excluded. This mix overrepresents positive scores.</p>
+<p>The review gives 1 for a full match, 0.75 for a correct decision missing details, 0.25 for a partial decision including an unsupported extra action, and 0 for a wrong or contradictory decision. A binary positive requires at least 0.75. These judgments are subjective and have not been verified by a human.</p>
+<p>Original is the recorded training score. Replay binary and graded use the same new judge verdict. A contradiction or wrong decision earns 0. Otherwise partial earns 0.25 and a match earns 0.75 if incomplete or 1 otherwise. Errors are mean absolute distances from the review on paired scorable replays. The judge explanation comes from replay only.</p></details></section>
+<nav><select id="filter" aria-label="Filter"></select><button id="prev" aria-label="Previous">←</button><span id="pos"></span><button id="next" aria-label="Next">→</button><select id="case" aria-label="Prediction"></select></nav>
+<div class="grid"><article><h2 id="subject"></h2><small id="code"></small>
+<h3>Incoming request</h3><p id="request"></p><h3>Employee reply</h3><p id="reply"></p><h3>Predictor decision</h3><div id="prediction"></div><a id="link" target="_blank" rel="noopener">Inspect prompt and history in viewer ↗</a></article>
+<article><h2 id="result"></h2><div id="grades"></div><h3>Independent review</h3><p id="label"></p><p id="note"></p><h3>Judge replay</h3><p id="reason"></p><small id="detail"></small></article></div>
+</main>
+<script>
+const rows=__ROWS__, $=id=>document.getElementById(id);
+const put=(id,value)=>$(id).textContent=value;
+const bad=r=>r.original===1&&r.reference===0,partial=r=>r.original===1&&r.reference===.25,miss=r=>!r.original&&r.reference>=.75;
+const paired=rows.filter(r=>r.graded!==null),err=(r,k)=>Math.abs(r[k]-r.reference),mae=k=>(paired.reduce((n,r)=>n+err(r,k),0)/paired.length).toFixed(3);
+const opts=[['Wrong, rewarded',bad],['Partial, rewarded',partial],['Good, rejected',miss],['Grading helped',r=>r.graded!==null&&err(r,'graded')<err(r,'binary')],['Grading hurt',r=>r.graded!==null&&err(r,'graded')>err(r,'binary')],['Replay flipped',r=>r.binary!==null&&r.binary!==r.original],['All predictions',()=>true]];
+function metric(id,name,n){let a=document.createElement('div'),b=document.createElement('strong');b.textContent=n??'Masked';a.append(name,b);$(id).append(a)}
+metric('stats','Wrong among rewarded',rows.filter(bad).length+' / '+rows.filter(r=>r.original).length);
+metric('stats','Good among rejected',rows.filter(miss).length+' / '+rows.filter(r=>!r.original).length);
+metric('stats','Replay binary error',mae('binary'));metric('stats','Graded error',mae('graded'));
+let view=[],i=0;
+opts.forEach(([name,test],k)=>{let n=rows.filter(test).length;if(n)$('filter').add(new Option(name+' ('+n+')',k))});
+function render(){
+ const r=view[i],id=r.code+'-'+r.draw;
+ $('case').value=i;put('pos',(i+1)+' / '+view.length);put('subject',r.subject||'(No subject)');put('code',id+' · '+r.history+' selected emails');
+ put('request',r.request);put('reply',r.reply);$('link').href='../generations.html#'+id;
+ $('prediction').replaceChildren();for(const a of JSON.parse(r.prediction)||[]){let p=document.createElement('p');p.textContent=a.type+' · '+a.details;$('prediction').append(p)}
+ let issue=bad(r)||partial(r)||miss(r);
+ put('result',bad(r)?'Wrong decision received credit':partial(r)?'Partial decision received full credit':miss(r)?'Good decision received no credit':'Binary score agrees with review');$('result').className=issue?'mark':'ok';
+ $('grades').replaceChildren();for(const [k,n] of [['original','Original'],['reference','Review'],['binary','Replay binary'],['graded','Replay graded']])metric('grades',n,r[k]);
+ put('label',({W:'Wrong or contradictory',P:'Partial or added an unsupported action',M:'Correct decision, incomplete details',F:'Full decision match'})[r.label]);put('note',r.review_note);put('reason',r.reason||'No explanation available');put('detail',[r.decision,r.details].filter(Boolean).join(' · '));
+}
+function filter(){view=rows.filter(opts[+$('filter').value][1]);i=0;$('case').replaceChildren(...view.map((r,j)=>new Option(r.code+' · Draw '+r.draw+' · '+r.subject,j)));render()}
+$('filter').onchange=filter;$('case').onchange=()=>{i=+$('case').value;render()};$('prev').onclick=()=>{i=(i+view.length-1)%view.length;render()};$('next').onclick=()=>{i=(i+1)%view.length;render()};filter()
+</script></html>

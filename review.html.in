@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Enron • Request and reply review</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f4ee;color:#192f30;margin:0;font:16px/1.52 system-ui}main{max-width:1120px;margin:auto;padding:28px}
+header,nav,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1,h2{font-family:Georgia,serif;letter-spacing:-.03em;font-weight:500;line-height:1.12;margin:12px 0}h1{font-size:38px}h2{font-size:30px}small,.label{font:12px/1.6 ui-monospace,monospace;letter-spacing:.04em;color:#48706d}.label{font-weight:600;text-transform:uppercase}
+nav{border-block:1px solid #d4d8ce;padding:14px 0;margin:18px 0}button,select,textarea{border:1px solid #becac3;background:white;color:inherit;border-radius:7px;padding:9px 14px;font:inherit;max-width:100%}button,select{cursor:pointer}button:hover{border-color:#077262}button.primary,.on{background:#105c52;color:white}button:disabled{opacity:.4}article{display:grid;grid-template-columns:1fr 1fr;gap:18px}section{padding:24px;border-radius:12px;background:white;border:1px solid #e1e1d9;min-width:0;overflow-wrap:anywhere}section p{white-space:pre-wrap}aside{padding:12px 16px;background:#eef5ed;border-radius:6px;margin:12px 0}aside p{margin:6px 0}.tag{display:inline-block;color:#195249;background:#daf0e4;font:13px monospace;padding:5px 8px;border-radius:4px}footer{margin:16px 0}summary{cursor:pointer;color:#24685e}textarea{width:100%;margin-top:10px}#hint{font-size:14px;color:#47615e}#outcome{border-top:4px solid #297967}#status{margin-left:auto}.quiet{color:#637373;font-size:14px}hr{border:0;border-top:1px solid #dee5df;margin:18px 0}
+@media(max-width:760px){article{grid-template-columns:1fr}main{padding:14px}section{padding:16px}h1{font-size:30px}}
+</style>
+<main>
+<header><div><div class="label">Enron &nbsp; / &nbsp; Training sample</div><h1>What did the recipient do?</h1></div><button id="download">Export review ↓</button></header>
+<div id="hint">16 proposed examples · 4 exclusions · All matched by quoted text. Handpicked for inspection. Labels are provisional.</div>
+<nav><select id="filter" aria-label="Request category"><option>All cases</option></select><span id="status"></span><button id="prev">← Back</button><button id="next">Next →</button></nav>
+<article><section id="question"></section><section id="outcome"></section></article>
+<footer><span id="progress"></span><small>Notes stay in this tab until exported. Times in UTC.</small></footer>
+<details><summary>How to read these cases</summary><p>The left side shows the incoming message and earlier thread when recovered. Earlier mail from other threads was chosen for inspection. It is not evidence of motivation. The number of searchable messages refers to the preceding 90 days.</p><p>The right side reveals the first matched intentional reply within seven days. Wording is preserved with whitespace normalized and some signatures and contact details removed. The four exclusions show why matching a reply is not enough. This is a local review tool. The embedded file includes the replies.</p></details>
+</main>
+<script>
+const rows=__DATA__, $=id=>document.getElementById(id), esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+let pos=0, cases=rows, notes={};
+for(const category of new Set(rows.map(x=>x.category)))$('filter').add(new Option(category,category))
+function show(){
+ const x=cases[pos];
+ $('status').textContent=(pos+1)+' / '+cases.length;
+ $('prev').disabled=!pos;$('next').disabled=pos===cases.length-1;
+ $('question').innerHTML='<div class="label">Incoming message · '+esc(x.cutoff.slice(0,16).replace('T',' '))+'</div><h2>'+esc(x.subject||'(no subject)')+'</h2><small>Recipient '+esc(x.employee)+' · '+x.memory_count+' searchable messages</small>'+
+ x.prior_thread.map(t=>'<aside><div class="label">Earlier in this thread</div><p>'+esc(t)+'</p></aside>').join('')+'<hr><p>'+esc(x.request)+'</p>'+
+ (x.earlier_mail.length?'<details><summary>Inspect earlier mail ('+x.earlier_mail.length+')</summary>'+x.earlier_mail.map(m=>'<aside><small>'+esc(m.date.slice(0,10))+' · '+esc(m.subject)+'</small><p>'+esc(m.text)+'</p></aside>').join('')+'</details>':'<p class="quiet">No additional mail selected for this case.</p>')+
+ '<hr><small>Example '+x.id.slice(0,10)+' · Tier 1</small>';
+ $('outcome').innerHTML='<div class="label">First intentional response</div><h2>What would you predict?</h2><p>Decide whether the email contains one clear request. Then predict the action or actions.</p><button class="primary" id="reveal">Reveal reply and labels</button>';
+ $('reveal').onclick=()=>reveal(x);
+ progress()
+}
+function progress(){$('progress').textContent=Object.values(notes).filter(n=>n.verdict).length+' of '+rows.length+' reviewed'}
+function reveal(x){
+ const m=Math.round(x.latency_seconds/60), n=notes[x.id]??={};
+ $('outcome').innerHTML='<div class="label">'+esc(x.category)+' · '+Math.floor(m/60)+'h '+m%60+'m later</div><h2>'+esc(x.title)+'</h2><p>'+esc(x.reply)+'</p><hr>'+
+ x.actions.map(a=>'<span class="tag">'+esc(a.type)+'</span><p>“'+esc(a.evidence)+'”</p>').join('')+
+ '<p class="quiet">'+esc(x.note)+'</p><div class="line">'+['Agree','Revise','Unsure'].map(v=>'<button data-v="'+v+'">'+v+'</button>').join('')+'</div><textarea id="note" aria-label="Review note" placeholder="Correction or reason…" rows="2"></textarea>';
+ $('note').value=n.note||'';$('note').oninput=()=>n.note=$('note').value;
+ for(const b of document.querySelectorAll('[data-v]')){b.classList.toggle('on',n.verdict===b.dataset.v);b.onclick=()=>{n.verdict=b.dataset.v;reveal(x);progress()}}
+}
+$('next').onclick=()=>{pos++;show()};$('prev').onclick=()=>{pos--;show()};
+$('filter').onchange=()=>{pos=0;cases=$('filter').selectedIndex?rows.filter(x=>x.category===$('filter').value):rows;show()}
+$('download').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(notes,null,2)],{type:'application/json'}));a.download='enron-review.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+show()
+</script></html>

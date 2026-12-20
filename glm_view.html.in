@@ -1,0 +1,46 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enron · Curation review</title>
+<style>
+body{background:#f6f5ee;color:#18332f;margin:auto;max-width:1020px;padding:3vw;font:16px/1.55 system-ui}nav,header,footer{display:flex;gap:9px;flex-wrap:wrap;align-items:center}header{justify-content:space-between}nav{border-block:1px solid #cad3ca;padding:14px 0}button,input,select,textarea{font:inherit;padding:8px;border:1px solid #bdcbc5;border-radius:6px;background:white;max-width:100%;color:inherit}button,summary{cursor:pointer}button.active,#save{color:white;background:#18594a}article,details{background:white;border-radius:12px;padding:18px;margin:12px 0;overflow-wrap:anywhere}article.reply{background:#e0ecdf}small,b,label{color:#336653;font-size:14px}p{white-space:pre-line;margin:8px 0}h1{font:32px Georgia;margin-bottom:7px;overflow-wrap:anywhere}#n{margin-left:auto}textarea{width:100%;box-sizing:border-box}footer{padding:12px 0}blockquote{margin:8px;border-left:3px solid #8cb9a2;padding-left:12px}strong{letter-spacing:.04em}
+</style>
+<header><strong>ENRON / CURATION</strong><small>GLM‑5.3‑Flash · Qwen review · Provisional labels</small><button id="save">Export reviews</button></header>
+<p id="note"></p>
+<nav><select id="sample"><option value="">All rows</option><option value="500">Audit sample · 500</option></select>
+<select id="source"><option value="">All sources</option><option value="direct">Direct match</option><option value="quoted_request">Quoted request</option></select>
+<select id="period"><option value="">All periods</option><option value="train">Training window</option><option value="earlier">Earlier archive</option></select>
+<select id="category"><option value="">All requests</option><option>scheduling</option><option>information</option><option>task</option><option>approval</option></select>
+<select id="need"><option value="">All history ratings</option><option value="yes">Likely history-dependent</option></select>
+<input id="query" placeholder="ID, employee or subject"><span id="n"></span><button id="prev">←</button><button id="next">→</button></nav>
+<main></main>
+<script>
+const items=__CASES__, $=s=>document.querySelector(s), main=$('main');
+let i=0, key='enron-glm-review-v1',reviews={};
+try{reviews=JSON.parse(localStorage.getItem(key)||'{}')}catch{}
+function add(tag,text='',host=main){let e=document.createElement(tag);e.textContent=text;host.append(e);return e}
+function status(){ $('#note').textContent=items.length+' provisional cases · '+Object.keys(reviews).length+' marked locally · Export to keep your notes.'}
+function store(){try{localStorage.setItem(key,JSON.stringify(reviews)); status()}catch{$('#note').textContent='Local storage unavailable. Export before leaving.'}}
+function draw(){
+status();main.replaceChildren();
+let q=$('#query').value.toLowerCase();
+let rows=items.filter(c=>(!$('#sample').value||c.audit_sample)&&(!$('#source').value||c.provenance==$('#source').value)&&(!$('#category').value||c.category==$('#category').value)&&(!$('#period').value||c.period==$('#period').value)&&(!$('#need').value||c.history_hypothesis)&&[c.id,c.recipient,c.subject].join(' ').toLowerCase().includes(q));
+i=rows.length?(i+rows.length)%rows.length:0;
+$('#n').textContent=rows.length?(i+1)+' / '+rows.length:'No matches';
+if(!rows.length)return;
+let c=rows[i],direct=c.provenance=='direct',review=reviews[c.id]||{id:c.id};
+add('h1',c.subject||'Untitled request');
+add('small',[c.timestamp,c.sender+' → '+c.recipient,c.id.slice(0,10),c.category,c.pool_size+' prior emails'].join(' · '));
+add('p',direct?'Direct match · '+(c.latency_seconds/3600).toFixed(1)+' hours to reply':'Recovered from quoted text · Time zone and first-response status unverified');
+let a=add('article');add('b','INCOMING REQUEST',a);add('p',c.incoming,a);
+if(c.earlier_thread.length){let d=add('details');add('summary','Earlier thread',d);for(let m of c.earlier_thread)add('p',m,d)}
+a=add('article');a.className='reply';add('b','OBSERVED REPLY',a);add('p',c.reply,a);
+a=add('article');add('b','ANNOTATED QUESTION',a);add('p',c.annotation_question,a);
+for(let j=0;j<c.actions.length;j++){let action=c.actions[j];add('b',action.type,a);add('p',action.details,a);add('blockquote',c.action_evidence[j],a)}
+add('small',c.history_hypothesis?'Both models flagged possible dependence on earlier context.':'History dependence remains uncertain.',a);
+let bar=add('footer');for(let tag of ['Accept','Wrong action','Weak request','Wrong link','Unclear']){let btn=add('button',tag,bar);if(review.verdict==tag)btn.className='active';btn.onclick=()=>{review.verdict=tag;reviews[c.id]=review;store();draw()}}
+let notes=add('textarea');notes.placeholder='Corrections or missing context';notes.value=review.notes||'';notes.oninput=()=>{review.notes=notes.value;reviews[c.id]=review;store()};
+}
+for(let el of document.querySelectorAll('nav input,nav select'))el.oninput=()=>{i=0;draw()};
+$('#prev').onclick=()=>{i--;draw()};$('#next').onclick=()=>{i++;draw()};
+$('#save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([Object.values(reviews).map(r=>JSON.stringify(r)).join('\n')+'\n'],{type:'application/x-ndjson'}));a.download='glm-reviews.jsonl';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+draw()
+</script>

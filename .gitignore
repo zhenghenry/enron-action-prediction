@@ -1,0 +1,17 @@
+data/
+.venv/
+__pycache__/
+.pytest_cache/
+.DS_Store
+.env
+.env.*
+*.pt
+*.safetensors
+*.gguf
+*.pem
+*.key
+wandb/
+cases.tsv
+pilot-targets.jsonl
+training/audit/labels.txt
+training/audit/reply_notes.txt

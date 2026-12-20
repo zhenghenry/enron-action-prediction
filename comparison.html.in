@@ -1,0 +1,50 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Enron · Frozen predictions</title>
+<style>
+body{margin:auto;max-width:1040px;padding:3vw;font:16px/1.5 system-ui;background:#f5f5ef;color:#193333}
+header,nav{display:flex;gap:10px;flex-wrap:wrap;align-items:center}header{justify-content:space-between}
+button,input,select{font:inherit;border:1px solid #ced6cf;border-radius:7px;background:white;padding:7px;max-width:100%}
+button{cursor:pointer}article,details{padding:16px;background:white;border-radius:12px;margin:12px 0;overflow-wrap:anywhere}
+h1{font:32px Georgia;margin:18px 0 6px}small,b{color:#386861}b{font-size:13px;letter-spacing:.05em}
+p{white-space:pre-line;margin:7px 0}section{display:grid;grid-template-columns:1fr 1fr;gap:12px}section article{margin:0}
+#actual{background:#dceddf}summary{cursor:pointer}#position{margin-left:auto}
+@media(max-width:660px){section{display:block}section article{margin:10px 0}}
+</style>
+<header><strong>ENRON &nbsp; / &nbsp; Qwen3.6-35B-A3B</strong><small>Frozen · Development sample · Reply-informed sampling</small></header>
+<hr>
+<nav><select id="mode"></select><select id="filter"><option>All cases</option><option>Action changed</option><option>Same action</option></select><input id="search" placeholder="Subject, recipient or ID"><span id="position"></span><button id="prev">←</button><button id="next">→</button></nav>
+<p><small id="summary"></small></p><main></main>
+<script>
+const cases=__CASES__, $=s=>document.querySelector(s), main=$('main'), mode=$('#mode');
+const names={history:'Retrieved history',recent:'Recent mail',random:'Random mail',bm25:'Keyword search'};
+for(let k of Object.keys(cases[0].runs))if(k!='baseline')mode.add(new Option(names[k],k));
+let i=0;
+if(/^#[a-f0-9]{8,64}$/.test(location.hash))$('#search').value=location.hash.slice(1);
+
+function add(tag,text='',parent=main){let e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
+function types(r){return [...new Set((r.actions||[]).map(a=>a.type))].sort().join(', ')}
+function changed(c){if(!c.runs[mode.value].actions)return null;return types(c.runs.baseline)!==types(c.runs[mode.value])}
+function emails(list,parent){for(let m of list){if(typeof m==='string'){add('p',m,parent);continue}
+add('b',[m.time,m.sender,m.subject].filter(Boolean).join(' · '),parent);add('p',m.text||JSON.stringify(m),parent)}}
+function render(){
+main.replaceChildren();
+let f=$('#filter').selectedIndex,q=$('#search').value.toLowerCase();
+let rows=cases.filter(c=>(!f||changed(c)===(f===1))&&[c.id,c.prompt.subject,c.prompt.recipient].join(' ').toLowerCase().includes(q));
+i=rows.length?(i+rows.length)%rows.length:0;
+$('#position').textContent=rows.length?(i+1)+' / '+rows.length:'No matches';
+$('#summary').textContent=cases.filter(changed).length+' of '+cases.filter(c=>changed(c)!==null).length+' valid action sets changed vs thread only. Compare the details with the observed reply to judge accuracy.';
+if(!rows.length)return;
+let c=rows[i],p=c.prompt,r=c.runs[mode.value];
+add('h1',p.subject||'(No subject)');
+add('small',[p.timestamp,p.sender+' → '+p.recipient,c.id.slice(0,10),c.curated?'Shortlist':'Gallery extra',changed(c)===null?'Invalid output':changed(c)?'Action changed':'Same action'].join('  ·  '));
+let a=add('article');add('b','DECISION PROMPT',a);add('p',p.decision_prompt,a);
+let d=add('details','',a);add('summary','Incoming email & thread',d);add('p',p.incoming,d);emails(p.earlier_thread||[],d);
+let pair=add('section');
+for(let [title,run] of [['Thread only',c.runs.baseline],[names[mode.value],r]]){
+let card=add('article','',pair);add('small',title,card);
+for(let action of run.actions||[{type:'Invalid output',details:''}]){add('b',action.type,add('div','',card));add('p',action.details,card)}}
+a=add('article');a.id='actual';add('b','OBSERVED REPLY',a);add('p',c.reply,a);
+d=add('details');d.open=true;add('summary','Prior emails shown to Qwen ('+r.history.length+')',d);emails(r.history,d)}
+for(let el of document.querySelectorAll('input,select'))el.oninput=()=>{i=0;render()};
+$('#prev').onclick=()=>{i--;render()};$('#next').onclick=()=>{i++;render()};render()
+</script>

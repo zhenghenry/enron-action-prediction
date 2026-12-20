@@ -1,0 +1,135 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Enron · Decision review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f1;color:#172e32;font:14px/1.52 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+header{background:#123335;color:white;display:flex;align-items:center;justify-content:space-between;padding:15px 4vw;gap:12px}
+header b{font-size:18px;letter-spacing:-.4px}header span{font-size:12px;color:#c8ded7}main{max-width:1460px;margin:auto;padding:22px 4vw 60px}
+nav,.flex{display:flex;align-items:center;gap:8px;flex-wrap:wrap}select,button,input{font:inherit;border:1px solid #ccd6d2;color:inherit;background:#fff;padding:8px 11px;border-radius:7px;min-width:0;max-width:100%}
+button,select,summary{cursor:pointer}button:hover{border-color:#357765}input{flex:1;min-width:120px}#choose{flex:1;min-width:0;width:0}nav{margin-bottom:10px}#pos{min-width:65px;text-align:center;font-variant-numeric:tabular-nums}
+h1{font:normal 30px/1.23 Georgia,serif;letter-spacing:-.5px;margin:24px 0 6px}h2{margin:0 0 10px;font-size:16px}h3{font-size:14px;margin:0}small,.muted{font-size:12px;color:#53696b}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:18px;margin-top:18px}
+article{background:white;border:1px solid #dce2dd;border-radius:12px;padding:18px;margin-bottom:14px;overflow-wrap:anywhere}
+.lead{color:#246d5b;font-weight:650;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:5px}
+p{margin:7px 0 10px;white-space:pre-wrap}p:last-child{margin-bottom:0}details{border-top:1px solid #e3e7e3;padding-top:10px;margin-top:12px}summary{font-weight:550}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
+.tag{display:inline-block;font-size:12px;border-radius:5px;padding:3px 7px;font-weight:600;background:#e9efec}.yes{background:#d8efe4;color:#12583d}.no{background:#f9e3dc;color:#863c2f}.skip{background:#e7e9ee;color:#455062}
+#draws{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:12px 0}
+#draws button{font:600 13px/1.6 ui-monospace,monospace;border:1px solid transparent;padding:4px 0;position:relative}
+#draws .active{outline:2px solid #153838;outline-offset:1px}#draws .diff:after{content:"";position:absolute;right:3px;top:3px;background:#b76b00;width:6px;height:6px;border-radius:50%}
+.observed{border-left:4px solid #307c6a}.judge{border-top:3px solid #476885}.warn{background:#fff0ce;color:#83510e;padding:10px;border-radius:6px}mark{background:#ffecae;color:#193237;border-radius:2px}blockquote{border-left:2px solid #83a5bb;margin:10px 0;padding:3px 12px;background:#f3f7fa}
+@media(max-width:850px){.grid{grid-template-columns:1fr;gap:0}main{padding:14px}header{padding:12px 14px}h1{font-size:24px}article{padding:14px}input{flex-basis:100%}}
+
+.panel{border-top:3px solid #287362}
+.tabs{display:flex;gap:6px;margin:12px 0}
+.tabs button{flex:1;font-weight:600}
+.tabs button[aria-pressed=true],#jump{background:#18594d;color:white}
+#prompt,#thought{max-height:55vh;overflow:auto;background:#f3f6f4;padding:12px;border-radius:7px;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#prompt{max-height:75vh}
+#mail{border-top:1px solid #dce2dd;margin-top:16px;padding-top:16px}
+#thinking{margin:14px 0;border-top:1px solid #dce2dd;padding-top:14px}
+#thinking summary{font-size:16px}
+#answer h2{margin:4px 0}
+</style>
+<header><b>Enron &nbsp; / &nbsp; Decision review</b><span id="total"></span></header>
+<main>
+<nav><select id="set" aria-label="Collection"><option value="featured">Judge replays</option><option value="saved">Saved predictor traces</option><option value="all">All generations</option><option value="diff">Score disagreements</option></select><select id="step" aria-label="Batch"><option value="">All updates</option></select><select id="cat" aria-label="Category"><option value="">All categories</option></select><select id="status" aria-label="Result"><option value="">All outcomes</option><option value="retain">Mixed</option><option value="all_wrong">All wrong</option><option value="all_correct">All correct</option><option value="unscorable">Unscorable</option></select><input type="search" id="search" placeholder="Search subject, request or reply" aria-label="Search cases"></nav>
+<nav><button id="prev" aria-label="Previous case">←</button><span id="pos"></span><button id="next" aria-label="Next case">→</button><select id="choose" aria-label="Case"></select></nav>
+<section id="case"><h1 id="title"></h1><div class="muted" id="meta"></div>
+<div class="flex" style="margin-top:12px"><button id="goInput">Predictor context ↓</button><button id="goPrompt">Actual prompt ↓</button><button id="goTrace"></button><button id="goAnswer">Final decision ↓</button></div>
+<div class="grid"><div><article class="panel">
+<div class="lead">Predictor input · shared by all 32 draws</div>
+<div class="tabs"><button id="contextTab" aria-pressed="true">Context</button><button id="promptTab" aria-pressed="false">Actual prompt</button></div>
+<div id="context"><div id="ask"></div><div id="mail"></div></div>
+<div id="raw" hidden><small id="origin"></small><pre id="prompt"></pre></div>
+</article></div>
+<div><article><div class="lead">Original judge scores</div><div class="flex" id="counts"></div><div id="draws"></div><small>Choose a prediction. A gold dot marks a different score on replay.</small></article>
+<article id="answer" class="panel"></article><article class="observed" id="reply"></article><article class="judge" id="trace"></article></div></div>
+</section><p id="empty" hidden>No cases match these filters.</p>
+</main>
+<script>
+const {cases,system}=__PAYLOAD__;
+const $=id=>document.getElementById(id),el=(tag,txt='',cls='')=>{let e=document.createElement(tag);e.textContent=txt;e.className=cls;return e};
+const mark=(s)=>s===1?'yes':s===0?'no':'skip', desc=s=>s===1?'Match · 1':s===0?'No credit · 0':'Masked',tag=(s,c='')=>el('span',s,'tag '+c);
+const mismatch=o=>o.replay?.verdict && o.original!==o.replay.score;
+const detail=(label,text,open=false)=>{let e=el('details');e.append(el('summary',label),el('p',text));e.open=open;return e};
+const subject=c=>c.ctx.subject||'(No subject)';
+function tab(raw){
+ $('context').hidden=raw;$('raw').hidden=!raw;
+ $('contextTab').setAttribute('aria-pressed',!raw);$('promptTab').setAttribute('aria-pressed',raw)
+}
+$('contextTab').onclick=()=>tab(false);$('promptTab').onclick=()=>tab(true);
+$('goInput').onclick=()=>{tab(false);$('contextTab').scrollIntoView()};
+$('goPrompt').onclick=()=>{tab(true);$('promptTab').scrollIntoView()};
+$('goTrace').onclick=()=>{if($('thinking'))$('thinking').open=true;$('answer').scrollIntoView()};
+$('goAnswer').onclick=()=>$('decision').scrollIntoView();
+const example=cases.find(c=>c.archived&&c.picks.length&&c.status==='retain');
+let view=[],ix=0,di=0;
+$('total').textContent=cases.length+' situations · '+(32*cases.length).toLocaleString()+' predictions';
+for(let n of [...new Set(cases.map(c=>c.step))].sort((a,b)=>a-b))$('step').add(new Option('Update '+n,n));
+for(let k of [...new Set(cases.map(c=>c.category))].sort())$('cat').add(new Option(k,k));
+function filter(key='',draw=null){
+ view=cases.filter(c=>($('set').value==='all'||($('set').value==='saved'?c.archived:c.featured&&($('set').value==='featured'||c.draws.some(mismatch))))&&(!$('step').value||Number($('step').value)===c.step)&&(!$('cat').value||$('cat').value===c.category)&&(!$('status').value||$('status').value===c.status)&&[subject(c),c.ctx.incoming,c.reply].join(' ').toLowerCase().includes($('search').value.toLowerCase()));
+ $('choose').replaceChildren(...view.map((c,i)=>new Option('U'+c.step+' · '+subject(c),i)));
+ ix=Math.max(0,view.findIndex(c=>c.code===key));show(draw)
+}
+function show(draw=null){
+ let c=view[ix];$('case').hidden=!c;$('empty').hidden=!!c;$('pos').textContent=(c?ix+1:0)+' / '+view.length;if(!c)return;
+ $('choose').value=ix;let s=c.ctx;
+ $('title').textContent=subject(c);
+ $('meta').textContent='Batch for update '+c.step+'  ·  pre-update weights  ·  '+c.category+'  ·  '+(c.source==='direct'?'Direct pair':'Reconstructed request')+'  ·  '+c.code;
+ $('prompt').textContent=c.prompt;$('prompt').scrollTop=0;
+ $('origin').textContent=c.archived?'Verified against the rollout prompt · Qwen chat format':'Reconstructed from saved inputs and the Qwen chat template · original tokens unavailable';
+ $('ask').replaceChildren(el('div','Incoming request','lead'),el('small',s.sender+' → '+s.recipient+' · '+s.timestamp),el('p',s.incoming));
+ s.earlier_thread.forEach((v,i)=>$('ask').append(detail('Earlier thread message '+(i+1),v,true)));
+ $('reply').replaceChildren(el('div','Ground truth · employee reply hidden from predictor','lead'),el('p',c.reply));
+ $('mail').replaceChildren(el('div','History supplied by the generator','lead'),el('h2',c.picks.length+' of '+c.n_candidates+' emails'),el('small','Candidate indices ['+c.picks.join(', ')+'] · Δ log p '+c.delta.toFixed(4)+' · Reward '+(c.reward?.toFixed(4)??'—')));
+ s.additional_history.forEach((m,i)=>$('mail').append(detail(m.subject||'Untitled',m.time+' · '+m.sender+'\n\n'+m.text,true)));
+ if(!s.additional_history.length)$('mail').append(el('p','No additional history was supplied.'));
+ let cnt=v=>c.draws.filter(o=>o.original===v).length;
+ let changes=c.draws.filter(mismatch).length;
+ $('counts').replaceChildren(tag(cnt(1)+' matched','yes'),tag(cnt(0)+' no credit','no'),tag(cnt(null)+' masked','skip')); if(changes)$('counts').append(tag(changes+' changed on replay','warn'));
+ di=draw??($('set').value==='diff'?Math.max(0,c.draws.findIndex(mismatch)):0);selectDraw(di)
+}
+function selectDraw(i){
+ di=i;let c=view[ix],o=c.draws[i],v=o.replay;
+ history.replaceState(null,'','#'+c.code+'-'+(i+1));
+ $('draws').replaceChildren(...c.draws.map((a,j)=>{let b=el('button',j+1,mark(a.original)+(j===i?' active':'')+(mismatch(a)?' diff':''));b.title=desc(a.original);b.onclick=()=>selectDraw(j);return b}));
+ $('goTrace').textContent=c.archived?'Predictor thinking · saved ↓':'Predictor thinking · unavailable ↓';
+ $('goTrace').className=c.archived?'yes':'skip';
+ let answer=$('answer');
+ answer.replaceChildren(el('div','Predictor · Qwen3.6-35B-A3B','lead'),el('h2','Prediction '+(i+1)+' of 32'),el('small',o.tokens.toLocaleString()+' generated tokens'+(o.truncated?' · Truncated':'')));
+ if(c.archived){
+   let trace=detail('Predictor thinking · chain of thought',o.thought,true);
+   trace.id='thinking';trace.querySelector('p').id='thought';answer.append(trace)
+ }else{
+   answer.append(el('h2','Predictor thinking · unavailable'),el('p',o.thinking?'Thinking was enabled. Only the final decision and token count were kept for this draw.':'No thinking trace was saved for this draw.','muted'));
+   if(example){
+     let jump=el('button','Open a saved predictor trace →');jump.id='jump';
+     jump.onclick=()=>{for(let id of ['step','cat','status','search'])$(id).value='';$('set').value='saved';tab(false);filter(example.code,0);$('answer').scrollIntoView()};
+     answer.append(jump)
+   }
+ }
+ let decision=el('h2','Final predictor decision');decision.id='decision';answer.append(decision);
+ for(let a of o.actions||[])$('answer').append(el('p',a.type.replaceAll('_',' '),'lead'),el('p',a.details));
+ if(!o.actions)$('answer').append(el('p','No parsed action.'));
+ if(o.final)answer.append(detail('Raw final output',o.final));
+ let reply=$('reply').querySelector('p');reply.textContent=c.reply;
+ let evidence=v?.verdict?.evidence||'', offset=c.reply.indexOf(evidence);
+ if(evidence&&offset>=0)reply.replaceChildren(document.createTextNode(c.reply.slice(0,offset)),el('mark',evidence),document.createTextNode(c.reply.slice(offset+evidence.length)));
+ let t=$('trace'); t.replaceChildren(el('div','Judge trace · Qwen3.6-27B','lead'),el('h2','Recorded score and replay'));
+ let f=el('div','','flex');f.append(tag('Original · '+desc(o.original),mark(o.original)));t.append(f);
+ if(v?.verdict){let j=v.verdict;f.append(tag('Replay · '+desc(v.score),mark(v.score)));
+ if(mismatch(o))t.append(el('p','Score changed on replay. Training used the original score.','warn'));
+ t.append(el('p',[j.scorable?'Scorable':'Unscorable',j.decision,j.details].filter(Boolean).join(' · ')),el('p',j.reason||'No reason returned.'));
+ if(j.evidence)t.append(el('small',offset>=0?'Evidence highlighted in the reply':'Evidence returned by the judge · no exact match'),el('blockquote',j.evidence));
+ t.append(detail('Replay verdict JSON',JSON.stringify(j,null,2)));
+ }else{t.append(el('p',v?.invalid?'Replay did not return a valid verdict.':'No replay available for this draw.'))}
+ t.append(el('p','Only the original score was saved. Replay uses the frozen judge with thinking off.','muted'),detail('Judge input JSON',JSON.stringify({situation:c.ctx,observed_reply:c.reply,prediction:o.actions},null,2)),detail('Judge instructions',system))
+}
+for(let id of ['cat','status','step','set','search'])$(id).oninput=()=>filter();
+$('prev').onclick=()=>{if(view.length){ix=(ix+view.length-1)%view.length;show()}};
+$('next').onclick=()=>{if(view.length){ix=(ix+1)%view.length;show()}};
+$('choose').onchange=()=>{ix=Number($('choose').value);show()};
+let parts=location.hash.slice(1).split('-'),key=parts.slice(0,2).join('-');
+if(cases.some(c=>c.code===key&&c.archived))$('set').value='saved';
+else if(key&&!cases.some(c=>c.code===key&&c.featured))$('set').value='all';
+filter(key,Math.min(31,Math.max(0,(Number(parts[2])||1)-1)));
+</script></html>

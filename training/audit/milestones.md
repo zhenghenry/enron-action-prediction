@@ -1,0 +1,9 @@
+# Five-update review
+
+The wide sampling run uses generator top-p 1.0 and top-k 20. The predictor uses top-p 0.95 and top-k 20. Both start from fresh weights. A local supervisor watches workers, controller and judge availability. A Codex heartbeat checks for completed steps 5, 10, 15 and 20 every ten minutes. Reviews require the local device and remote rollout host to be available.
+
+Run `data/paired-wide/with-run -m training.milestone 5` after the first five updates or substitute the desired milestone number. The tool writes a local audit directory containing metrics, original predictor outputs, email pools, decisions with scores hidden and original judge verdicts. Use only the metrics for external tracking. Keep raw email and model text local.
+
+The sample covers up to six groups per step, split between empty and nonempty history. For each, review a low and a high reward draw in shuffled tie order. This deliberately probes extremes, so disagreement counts cannot estimate the whole run's error rate. Score the decision first, then compare the verdict and identify any role, commitment, timing or evidence errors. Check the logged Qwen trace for disagreement with its final action or reliance on unsupported facts. Compare unselected messages against the exact preview seen by the selector and the full body. Separate preview clipping, missing candidates and missed choices. Record specific case IDs and findings in review.md.
+
+Compare fixed-pool selection length and empty rate with retained and trained groups. The same prompt pool is scored before each update. Report rolling loss and reward with KL, gradient norms, mask rates, reference log probability and held-out lift. A lower context count is useful only with maintained prediction quality. Verify trends across windows before adjusting the cost or prefill coefficient. Keep validation separate from training. Record any rubric or loss change and isolate incompatible reward ledgers.
